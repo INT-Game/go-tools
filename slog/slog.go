@@ -38,22 +38,18 @@ func Init(config LogConfig) {
 	consoleStdout := zapcore.Lock(os.Stdout)
 	consoleStderr := zapcore.Lock(os.Stderr)
 
-	err := os.MkdirAll(config.Dir, os.ModePerm)
-	if err != nil {
-		panic(err)
-	}
-
-	// init rotate config & write syncer
-	debugConfig, outputConfig, errorConfig := GetRotateConfigs(&config)
-	fileDebugSyncer, debugCloseFunc = GetFileSyncer(debugConfig, config.Dir, DebugLogFile)
-	fileOutputSyncer, outputCloseFunc = GetFileSyncer(outputConfig, config.Dir, OutputLogFile)
-	fileErrorSyncer, errorCloseFunc = GetFileSyncer(errorConfig, config.Dir, ErrorLogFile)
-
 	// Get encoders and their configs
 	jsonEncoder, consoleEncoder := InitEncoders()
 
 	zapcores := []zapcore.Core{}
 	if config.File {
+		if err := os.MkdirAll(config.Dir, os.ModePerm); err != nil {
+			panic(err)
+		}
+		debugConfig, outputConfig, errorConfig := GetRotateConfigs(&config)
+		fileDebugSyncer, debugCloseFunc = GetFileSyncer(debugConfig, config.Dir, DebugLogFile)
+		fileOutputSyncer, outputCloseFunc = GetFileSyncer(outputConfig, config.Dir, OutputLogFile)
+		fileErrorSyncer, errorCloseFunc = GetFileSyncer(errorConfig, config.Dir, ErrorLogFile)
 		zapcores = append(zapcores, zapcore.NewCore(jsonEncoder, fileDebugSyncer, priorityDebug))
 		zapcores = append(zapcores, zapcore.NewCore(jsonEncoder, fileOutputSyncer, priorityOutput))
 		zapcores = append(zapcores, zapcore.NewCore(jsonEncoder, fileErrorSyncer, priorityError))

@@ -5,6 +5,7 @@ import (
 	"github.com/INT-Game/go-tools/slog/log_context"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,20 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap/zapcore"
 )
+
+func TestConsoleOnlyDoesNotTouchFileSystem(t *testing.T) {
+	parent := t.TempDir()
+	blocked := filepath.Join(parent, "not-a-directory")
+	if err := os.WriteFile(blocked, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	Init(LogConfig{Dir: filepath.Join(blocked, "logs"), Console: true, File: false, Level: -1})
+	defer Close()
+	Logger.Info("console-only logging does not require a writable log directory")
+	if raw, err := os.ReadFile(blocked); err != nil || string(raw) != "keep" {
+		t.Fatalf("file system was changed: %s %v", raw, err)
+	}
+}
 
 func TestInitRespectsLevel(t *testing.T) {
 	for _, minLevel := range []int{-1, 0, 1, 2} {

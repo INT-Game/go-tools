@@ -1,8 +1,33 @@
 package slog
 
 import (
+	"encoding/json"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
+
+func TestLogConfigDecodesJSONAndYAML(t *testing.T) {
+	jsonConfig := `{"log":{"name":"connector","level":-1,"dir":"./logs","console":true,"file":false,"rotate":{"max_size":200,"max_age":7,"max_backups":20}}}`
+	yamlConfig := "log:\n  name: connector\n  level: -1\n  dir: ./logs\n  console: true\n  file: false\n  rotate:\n    max_size: 200\n    max_age: 7\n    max_backups: 20\n"
+	for _, tc := range []struct {
+		name, raw string
+		decode    func([]byte, any) error
+	}{{"json", jsonConfig, json.Unmarshal}, {"yaml", yamlConfig, yaml.Unmarshal}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var config struct {
+				Log LogConfig `json:"log" yaml:"log"`
+			}
+			if err := tc.decode([]byte(tc.raw), &config); err != nil {
+				t.Fatal(err)
+			}
+			got := config.Log
+			if got.Name != "connector" || got.Level != -1 || got.Dir != "./logs" || !got.Console || got.File || got.RotateConfig == nil || *got.RotateConfig != (RotateConfig{MaxSize: 200, MaxAge: 7, MaxBackups: 20}) {
+				t.Fatalf("configuration was not decoded: %+v", got)
+			}
+		})
+	}
+}
 
 func TestGetRotateConfigs(t *testing.T) {
 	t.Run("All rotateConfigs are set", func(t *testing.T) {
