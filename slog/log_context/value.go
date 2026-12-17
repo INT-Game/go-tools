@@ -6,26 +6,29 @@ type LogValues struct {
 	kvs []any
 }
 
-func (v *LogValues) Set(key string, value any) {
-	has := false
-	for i, k := range v.kvs {
-		if k == key && i+1 < len(v.kvs) {
-			v.kvs[i+1] = value
-			has = true
-			break
+func (v *LogValues) valueIndex(key string) int {
+	kvs := v.All()
+	for i := 0; i+1 < len(kvs); i += 2 {
+		if kvs[i] == key {
+			return i + 1
 		}
 	}
-	if !has && len(v.kvs) < ArrayLimit {
+	return -1
+}
+
+func (v *LogValues) Set(key string, value any) {
+	if i := v.valueIndex(key); i >= 0 {
+		v.kvs[i] = value
+		return
+	}
+	if len(v.kvs) < ArrayLimit {
 		v.kvs = append(v.kvs, key, value)
 	}
 }
 
 func (v *LogValues) Get(key string) (value any, ok bool) {
-	for i, k := range v.All() {
-		if k == key && i+1 < len(v.kvs) {
-			value = v.kvs[i+1]
-			return value, true
-		}
+	if i := v.valueIndex(key); i >= 0 {
+		return v.kvs[i], true
 	}
 	return nil, false
 }

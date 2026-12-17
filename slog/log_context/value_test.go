@@ -47,6 +47,18 @@ func TestLogValues_Get(t *testing.T) {
 	assert.Nil(t, val3)
 }
 
+func TestLogValuesIgnoreValuesMatchingKeys(t *testing.T) {
+	v := &LogValues{}
+	v.Set(CtxRequestId, CtxTraceId)
+	v.Set(CtxTraceId, "original")
+
+	trace, ok := v.Get(CtxTraceId)
+	assert.True(t, ok)
+	assert.Equal(t, "original", trace)
+	v.Set(CtxTraceId, "updated")
+	assert.Equal(t, []any{CtxRequestId, CtxTraceId, CtxTraceId, "updated"}, v.All())
+}
+
 func TestLogValues_All(t *testing.T) {
 	// Test nil LogValues
 	var v *LogValues
