@@ -16,19 +16,23 @@ const CtxRequestId = "reqId"
 const CtxTraceId = "traId"
 const ArrayLimit = 100
 
+// CopyLogContext returns a child of ctx with its own copy of the log fields.
 func CopyLogContext(ctx context.Context) context.Context {
-	if ctx == nil {
-		return context.Background()
+	return CopyLogContextTo(ctx, ctx)
+}
+
+// CopyLogContextTo returns a child of dst with its log fields replaced by a
+// shallow copy of src's fields. Other values, deadlines and cancellation follow dst.
+// A nil dst uses context.Background. A nil src supplies no fields.
+func CopyLogContextTo(dst, src context.Context) context.Context {
+	if dst == nil {
+		dst = context.Background()
 	}
-	return context.WithValue(ctx, LogContextKeyStr, getContextLogValues(ctx).Copy())
+	return context.WithValue(dst, LogContextKeyStr, getContextLogValues(src).Copy())
 }
 
 func GetLogContext(ctx context.Context) []any {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	lv := getContextLogValues(ctx)
-	return lv.All()
+	return getContextLogValues(ctx).All()
 }
 
 func SetLogContextKeyValue(ctx context.Context, key string, value any) context.Context {
@@ -65,11 +69,10 @@ func GetLogContextValueAsString(ctx context.Context, key string) (value string, 
 }
 
 func getContextLogValues(ctx context.Context) *LogValues {
-	val := ctx.Value(LogContextKeyStr)
-	lv, ok := val.(*LogValues)
-	if !ok {
+	if ctx == nil {
 		return nil
 	}
+	lv, _ := ctx.Value(LogContextKeyStr).(*LogValues)
 	return lv
 }
 

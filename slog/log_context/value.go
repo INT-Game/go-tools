@@ -1,5 +1,7 @@
 package log_context
 
+import "slices"
+
 type LogValues struct {
 	kvs []any
 }
@@ -45,8 +47,5 @@ func (v *LogValues) GetStr(key string) (value string, ok bool) {
 }
 
 func (v *LogValues) Copy() *LogValues {
-	lv := &LogValues{}
-	lv.kvs = make([]any, len(v.kvs))
-	copy(lv.kvs, v.kvs)
-	return lv
+	return &LogValues{kvs: slices.Clone(v.All())}
 }

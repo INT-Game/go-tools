@@ -3,23 +3,66 @@ package log_context
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestCopyLogContext(t *testing.T) {
-	// Test nil context
-	ctx := CopyLogContext(nil)
-	assert.NotNil(t, ctx)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ctx = SetLogContextKeyValue(ctx, "key1", "value1")
+	copied := CopyLogContext(ctx)
+	assert.Equal(t, GetLogContext(ctx), GetLogContext(copied))
+	SetLogContextKeyValue(copied, "key1", "changed")
+	assert.Equal(t, []any{"key1", "value1"}, GetLogContext(ctx))
+	cancel()
+	assert.ErrorIs(t, copied.Err(), context.Canceled)
+}
 
-	// Test context with values
-	origCtx := context.Background()
-	origCtx = SetLogContextKeyValue(origCtx, "key1", "value1")
-	copiedCtx := CopyLogContext(origCtx)
+func TestCopyLogContextWithoutFields(t *testing.T) {
+	dst := SetLogContextKeyValue(context.Background(), "old", true)
+	for _, src := range []context.Context{
+		nil,
+		context.Background(),
+		context.WithValue(context.Background(), LogContextKeyStr, (*LogValues)(nil)),
+	} {
+		copied := CopyLogContext(src)
+		assert.NotNil(t, copied)
+		assert.Empty(t, GetLogContext(copied))
+		assert.Empty(t, GetLogContext(CopyLogContextTo(dst, src)))
+		copied = SetLogContextKeyValue(copied, "key", 1)
+		assert.Equal(t, []any{"key", 1}, GetLogContext(copied))
+	}
+	assert.Equal(t, []any{"old", true}, GetLogContext(dst))
+}
 
-	val, ok := GetLogContextValue(copiedCtx, "key1")
-	assert.True(t, ok)
-	assert.Equal(t, "value1", val)
+func TestCopyLogContextTo(t *testing.T) {
+	type key string
+	src, cancelSrc := context.WithTimeout(context.Background(), time.Minute)
+	defer cancelSrc()
+	src = context.WithValue(src, key("startup"), true)
+	src = SetLogContextKeyValue(src, "service", "player")
+	dst, cancelDst := context.WithCancel(context.Background())
+	defer cancelDst()
+	dst = context.WithValue(dst, key("request"), true)
+	dst = SetLogContextKeyValue(dst, "old", true)
+
+	copied := CopyLogContextTo(dst, src)
+	detached := CopyLogContextTo(nil, src)
+	cancelSrc()
+	SetLogContextKeyValue(src, "service", "changed")
+	for _, ctx := range []context.Context{copied, detached} {
+		assert.NoError(t, ctx.Err())
+		_, hasDeadline := ctx.Deadline()
+		assert.False(t, hasDeadline)
+		assert.Nil(t, ctx.Value(key("startup")))
+		assert.Equal(t, []any{"service", "player"}, GetLogContext(ctx))
+	}
+	assert.Equal(t, true, copied.Value(key("request")))
+	cancelDst()
+	assert.ErrorIs(t, copied.Err(), context.Canceled)
+	assert.NoError(t, detached.Err())
 }
 
 func TestGetLogContext(t *testing.T) {
